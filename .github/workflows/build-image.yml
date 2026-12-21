@@ -1,0 +1,81 @@
+name: Build image
+
+# Builds the Forgejo image from Dockerfile.rootless (the same file upstream's
+# release pipeline uses). Validation runs on every push to the patch branch.
+# Pushing to git.itlusions.com is manual only (workflow_dispatch with push=true)
+# and needs the repo variable FORGEJO_OIDC_AUDIENCE, which is the audience of
+# this repo's Authorized Integration on Forgejo. No stored registry secret.
+
+on:
+  push:
+    branches: [fix/oci-helm-package-type]
+  workflow_dispatch:
+    inputs:
+      push:
+        description: "Push the image to git.itlusions.com"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: build-image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: git.itlusions.com
+  IMAGE_NAME: git.itlusions.com/itlusions/forgejo
+  DOCKERFILE: Dockerfile.rootless
+
+jobs:
+  build:
+    name: Docker build (validate)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ env.DOCKERFILE }}
+          push: false
+          load: true
+          tags: ${{ env.IMAGE_NAME }}:ci-${{ github.sha }}
+
+      - name: Smoke test
+        run: docker run --rm --entrypoint /usr/local/bin/forgejo ${{ env.IMAGE_NAME }}:ci-${{ github.sha }} --version
+
+  push:
+    name: Push image (manual)
+    if: github.event_name == 'workflow_dispatch' && inputs.push && vars.FORGEJO_OIDC_AUDIENCE != ''
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Forgejo registry (GitHub OIDC)
+        uses: ITlusions/ITL.Github/actions/forgejo-oidc-login@main
+        with:
+          audience: ${{ vars.FORGEJO_OIDC_AUDIENCE }}
+          registry: ${{ env.REGISTRY }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ env.DOCKERFILE }}
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:ci-${{ github.sha }}
+            ${{ env.IMAGE_NAME }}:oci-helm-package-type
