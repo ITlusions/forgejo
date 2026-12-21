@@ -385,11 +385,19 @@ func notifyPackageCreate(ctx context.Context, doer *user_model.User, pv *package
 	return nil
 }
 
+// packageTypeFor returns the package type an image is stored under: Helm charts pushed over OCI are helm packages, everything else is a container package.
+func packageTypeFor(metadata *container_module.Metadata) packages_model.Type {
+	if metadata != nil && metadata.Type == container_module.TypeHelm {
+		return packages_model.TypeHelm
+	}
+	return packages_model.TypeContainer
+}
+
 func createPackageAndVersion(ctx context.Context, mci ManifestCreationInfo, metadata *container_module.Metadata) (*packages_model.PackageVersion, error) {
 	created := true
 	p := &packages_model.Package{
 		OwnerID:   mci.Owner.ID,
-		Type:      packages_model.TypeContainer,
+		Type:      packageTypeFor(metadata),
 		Name:      strings.ToLower(mci.Image),
 		LowerName: strings.ToLower(mci.Image),
 	}

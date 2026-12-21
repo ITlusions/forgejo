@@ -28,10 +28,11 @@ type BlobSearchOptions struct {
 	Repository string
 }
 
+// imageTypes are the package types an OCI push can create: container images and Helm charts.
+var imageTypes = []string{string(packages.TypeContainer), string(packages.TypeHelm)}
+
 func (opts *BlobSearchOptions) toConds() builder.Cond {
-	var cond builder.Cond = builder.Eq{
-		"package.type": packages.TypeContainer,
-	}
+	var cond builder.Cond = builder.In("package.type", imageTypes)
 
 	if opts.OwnerID != 0 {
 		cond = cond.And(builder.Eq{"package.owner_id": opts.OwnerID})
@@ -125,11 +126,11 @@ func GetImageTags(ctx context.Context, ownerID int64, image string, n int, last 
 	}
 
 	var cond builder.Cond = builder.Eq{
-		"package.type":                packages.TypeContainer,
 		"package.owner_id":            ownerID,
 		"package.lower_name":          strings.ToLower(image),
 		"package_version.is_internal": false,
 	}
+	cond = cond.And(builder.In("package.type", imageTypes))
 
 	var propsCond builder.Cond = builder.Eq{
 		"package_property.ref_type": packages.PropertyTypeVersion,
@@ -171,10 +172,10 @@ type ImageTagsSearchOptions struct {
 
 func (opts *ImageTagsSearchOptions) toConds() builder.Cond {
 	var cond builder.Cond = builder.Eq{
-		"package.type":                packages.TypeContainer,
 		"package.id":                  opts.PackageID,
 		"package_version.is_internal": false,
 	}
+	cond = cond.And(builder.In("package.type", imageTypes))
 
 	if opts.Query != "" {
 		cond = cond.And(builder.Like{"package_version.lower_version", strings.ToLower(opts.Query)})
@@ -249,10 +250,10 @@ func SearchExpiredUploadedBlobs(ctx context.Context, olderThan time.Duration) ([
 // GetRepositories gets a sorted list of all repositories
 func GetRepositories(ctx context.Context, actor *user_model.User, n int, last string) ([]string, error) {
 	var cond builder.Cond = builder.Eq{
-		"package.type":              packages.TypeContainer,
 		"package_property.ref_type": packages.PropertyTypePackage,
 		"package_property.name":     container_module.PropertyRepository,
 	}
+	cond = cond.And(builder.In("package.type", imageTypes))
 
 	cond = cond.And(builder.Exists(
 		builder.

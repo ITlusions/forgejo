@@ -669,7 +669,7 @@ func serveBlob(ctx *context.Context, pfd *packages_model.PackageFileDescriptor) 
 func GetTagList(ctx *context.Context) {
 	image := ctx.Params("image")
 
-	if _, err := packages_model.GetPackageByName(ctx, ctx.Package.Owner.ID, packages_model.TypeContainer, image); err != nil {
+	if _, err := container_service.GetImagePackage(ctx, ctx.Package.Owner.ID, image); err != nil {
 		if errors.Is(err, packages_model.ErrPackageNotExist) {
 			apiErrorDefined(ctx, container_service.ErrNameUnknown)
 		} else {

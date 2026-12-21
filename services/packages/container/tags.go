@@ -5,6 +5,7 @@ package container
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"strconv"
 	"strings"
@@ -18,8 +19,17 @@ type TagList struct {
 	Tags []string `json:"tags"`
 }
 
+// GetImagePackage returns the package for an image, whether it is stored as a container or a helm package.
+func GetImagePackage(ctx context.Context, ownerID int64, image string) (*packages_model.Package, error) {
+	p, err := packages_model.GetPackageByName(ctx, ownerID, packages_model.TypeContainer, image)
+	if errors.Is(err, packages_model.ErrPackageNotExist) {
+		return packages_model.GetPackageByName(ctx, ownerID, packages_model.TypeHelm, image)
+	}
+	return p, err
+}
+
 func GetLocalTagList(ctx context.Context, ownerLower, image, last string, n int, ownerID int64) (*TagList, *url.Values, error) {
-	_, err := packages_model.GetPackageByName(ctx, ownerID, packages_model.TypeContainer, image)
+	_, err := GetImagePackage(ctx, ownerID, image)
 	if err != nil {
 		return nil, nil, err
 	}
