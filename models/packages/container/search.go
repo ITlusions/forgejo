@@ -5,6 +5,7 @@ package container
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,11 +29,16 @@ type BlobSearchOptions struct {
 	Repository string
 }
 
-// imageTypes are the package types an OCI push can create: container images and Helm charts.
-var imageTypes = []string{string(packages.TypeContainer), string(packages.TypeHelm)}
+// ImageTypes are the package types an OCI push can create: container images and Helm charts.
+var ImageTypes = []string{string(packages.TypeContainer), string(packages.TypeHelm)}
+
+// IsImageType reports whether a package of this type holds OCI images (container or helm).
+func IsImageType(t packages.Type) bool {
+	return slices.Contains(ImageTypes, string(t))
+}
 
 func (opts *BlobSearchOptions) toConds() builder.Cond {
-	var cond builder.Cond = builder.In("package.type", imageTypes)
+	var cond builder.Cond = builder.In("package.type", ImageTypes)
 
 	if opts.OwnerID != 0 {
 		cond = cond.And(builder.Eq{"package.owner_id": opts.OwnerID})
@@ -130,7 +136,7 @@ func GetImageTags(ctx context.Context, ownerID int64, image string, n int, last 
 		"package.lower_name":          strings.ToLower(image),
 		"package_version.is_internal": false,
 	}
-	cond = cond.And(builder.In("package.type", imageTypes))
+	cond = cond.And(builder.In("package.type", ImageTypes))
 
 	var propsCond builder.Cond = builder.Eq{
 		"package_property.ref_type": packages.PropertyTypeVersion,
@@ -175,7 +181,7 @@ func (opts *ImageTagsSearchOptions) toConds() builder.Cond {
 		"package.id":                  opts.PackageID,
 		"package_version.is_internal": false,
 	}
-	cond = cond.And(builder.In("package.type", imageTypes))
+	cond = cond.And(builder.In("package.type", ImageTypes))
 
 	if opts.Query != "" {
 		cond = cond.And(builder.Like{"package_version.lower_version", strings.ToLower(opts.Query)})
@@ -253,7 +259,7 @@ func GetRepositories(ctx context.Context, actor *user_model.User, n int, last st
 		"package_property.ref_type": packages.PropertyTypePackage,
 		"package_property.name":     container_module.PropertyRepository,
 	}
-	cond = cond.And(builder.In("package.type", imageTypes))
+	cond = cond.And(builder.In("package.type", ImageTypes))
 
 	cond = cond.And(builder.Exists(
 		builder.

@@ -10,6 +10,7 @@ import (
 
 	"forgejo.org/models/db"
 	packages_model "forgejo.org/models/packages"
+	container_model "forgejo.org/models/packages/container"
 	user_model "forgejo.org/models/user"
 	"forgejo.org/modules/log"
 	"forgejo.org/modules/optional"
@@ -132,7 +133,7 @@ func GetCleanupTargets(ctx context.Context, pcr *packages_model.PackageCleanupRu
 
 		var keep int
 		for _, pv := range pvs {
-			if pcr.Type == packages_model.TypeContainer {
+			if container_model.IsImageType(pcr.Type) {
 				if skip := container_service.ShouldBeSkipped(pv); skip {
 					log.Debug("Rule[%d]: keep '%s/%s' (container)", pcr.ID, p.Name, pv.Version)
 					continue

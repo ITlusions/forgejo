@@ -8,15 +8,20 @@ import (
 	"strings"
 
 	packages_model "forgejo.org/models/packages"
+	container_model "forgejo.org/models/packages/container"
 	user_model "forgejo.org/models/user"
 	container_module "forgejo.org/modules/packages/container"
 )
 
 // UpdateRepositoryNames updates the repository name property for all packages of the specific owner
 func UpdateRepositoryNames(ctx context.Context, owner *user_model.User, newOwnerName string) error {
-	ps, err := packages_model.GetPackagesByType(ctx, owner.ID, packages_model.TypeContainer)
-	if err != nil {
-		return err
+	var ps []*packages_model.Package
+	for _, imageType := range container_model.ImageTypes {
+		typePs, err := packages_model.GetPackagesByType(ctx, owner.ID, packages_model.Type(imageType))
+		if err != nil {
+			return err
+		}
+		ps = append(ps, typePs...)
 	}
 
 	newOwnerName = strings.ToLower(newOwnerName)

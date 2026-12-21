@@ -10,10 +10,12 @@ import (
 
 	"forgejo.org/models/db"
 	"forgejo.org/models/packages"
+	container_model "forgejo.org/models/packages/container"
 	"forgejo.org/modules/json"
 	"forgejo.org/modules/log"
 	container_module "forgejo.org/modules/packages/container"
 	"forgejo.org/modules/timeutil"
+	"xorm.io/builder"
 )
 
 var (
@@ -67,7 +69,7 @@ func cleanupSHA256(outerCtx context.Context, olderThan time.Duration) error {
 	if err := db.GetEngine(ctx).
 		Select("`package_version`.`id`, `package_version`.`created_unix`, `package_version`.`lower_version`, `package_version`.`metadata_json`").
 		Join("INNER", "`package`", "`package`.`id` = `package_version`.`package_id`").
-		Where("`package`.`type` = ?", packages.TypeContainer).
+		Where(builder.In("`package`.`type`", container_model.ImageTypes)).
 		OrderBy("`package_version`.`id` ASC").
 		Iterate(new(packages.PackageVersion), func(_ int, bean any) error {
 			v := bean.(*packages.PackageVersion)
